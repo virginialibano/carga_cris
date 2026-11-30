@@ -9,19 +9,33 @@ import oracledb
 from dotenv import load_dotenv
 
 
-def extraer_zips(carpeta: str) -> list[str]:
-    """Extrae en la propia carpeta todos los .zip que contenga. Devuelve los ficheros extraídos."""
-    os.makedirs(carpeta, exist_ok=True)
-    zips = sorted(f for f in os.listdir(carpeta) if f.lower().endswith(".zip"))
+def extraer_zips(entrada: str, destino: str) -> list[str]:
+    """Extrae en `destino` todos los .zip de `entrada`. Devuelve los ficheros extraídos."""
+    os.makedirs(entrada, exist_ok=True)
+    os.makedirs(destino, exist_ok=True)
+    zips = sorted(f for f in os.listdir(entrada) if f.lower().endswith(".zip"))
     if not zips:
-        raise SystemExit(f"No hay ningún fichero .zip en la carpeta '{carpeta}'")
+        raise SystemExit(f"No hay ningún fichero .zip en la carpeta '{entrada}'")
     extraidos: list[str] = []
     for nombre in zips:
-        with zipfile.ZipFile(os.path.join(carpeta, nombre)) as z:
-            z.extractall(carpeta)  # extractall descarta rutas absolutas y '..'
+        with zipfile.ZipFile(os.path.join(entrada, nombre)) as z:
+            z.extractall(destino)  # extractall descarta rutas absolutas y '..'
             extraidos += z.namelist()
         print(f"Extraído {nombre}", file=sys.stderr)
     return extraidos
+
+
+def renombrar_origin(destino: str, ficheros: list[str], palabra: str = "personas") -> list[str]:
+    """Renombra los .csv extraídos cuyo nombre contenga `palabra` a *.csv_origin."""
+    nuevos: list[str] = []
+    for f in ficheros:
+        nombre = os.path.basename(f).lower()
+        if palabra in nombre and nombre.endswith(".csv"):
+            ruta = os.path.join(destino, f)
+            os.replace(ruta, ruta + "_origin")  # sobrescribe si ya existía
+            nuevos.append(f + "_origin")
+            print(f"Renombrado {f} -> {f}_origin", file=sys.stderr)
+    return nuevos
 
 
 def leer_sql(ruta: str) -> str:
@@ -70,15 +84,16 @@ def main() -> None:
     p.add_argument("-o", "--salida", default="salida/resultado.csv")
     p.add_argument("-s", "--separador", default=";")
     a = p.parse_args()
-    extraidos = extraer_zips(a.entrada)
+    carpeta_salida = os.path.dirname(a.salida) or "."
+    extraidos = extraer_zips(a.entrada, carpeta_salida)
+    renombrar_origin(carpeta_salida, extraidos)
     ruta_sql = a.sql
     if ruta_sql is None:
         sqls = [f for f in extraidos if f.lower().endswith(".sql")]
         if len(sqls) != 1:
             raise SystemExit(f"El zip debe contener un único .sql (hay {len(sqls)}); indícalo como argumento")
-        ruta_sql = os.path.join(a.entrada, sqls[0])
-    os.makedirs(os.path.dirname(a.salida) or ".", exist_ok=True)
-    n = descargar(ruta_sql,a.salida, a.separador)
+        ruta_sql = os.path.join(carpeta_salida, sqls[0])
+    n = descargar(ruta_sql, a.salida, a.separador)
     print(f"{n} filas escritas en {a.salida}", file=sys.stderr)
 
 
