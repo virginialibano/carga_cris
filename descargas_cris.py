@@ -1,10 +1,11 @@
-"""DescargasCris: ejecuta un SELECT (fichero .sql) en Oracle y vuelca el resultado a CSV."""
+﻿"""DescargasCris: ejecuta un SELECT (fichero .sql) en Oracle y vuelca el resultado a CSV."""
 import argparse
 import csv
 import os
 import sys
 
 import oracledb
+from dotenv import load_dotenv
 
 
 def leer_sql(ruta: str) -> str:
@@ -15,6 +16,9 @@ def leer_sql(ruta: str) -> str:
     if not sql.lower().startswith(("select", "with")):
         raise ValueError("El fichero SQL debe contener un SELECT")
     return sql
+
+
+load_dotenv()
 
 
 def conectar() -> oracledb.Connection:
