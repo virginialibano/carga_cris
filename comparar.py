@@ -76,6 +76,44 @@ def anadir_faltantes(
     return [f[0] for f in nuevas]
 
 
+def eliminar_personas_inexistentes(
+    ruta: str, ruta_personas: str, ruta_log: str, sep: str = ";"
+) -> list[tuple[int, str]]:
+    """Borra de `ruta` las filas cuyo PERSONA_ID no está en `ruta_personas`.
+
+    Devuelve [(nº de línea, PERSONA_ID)] de las filas borradas (la cabecera es la línea 1).
+    """
+    _, personas = _leer(ruta_personas, sep)
+    validos = {f[0] for f in personas}
+    with open(ruta, newline="", encoding="utf-8-sig") as f:
+        lector = csv.reader(f, delimiter=sep)
+        cabecera = next(lector, [])
+        try:
+            col = [c.upper() for c in cabecera].index("PERSONA_ID")
+        except ValueError:
+            raise SystemExit(f"{ruta}: no tiene columna PERSONA_ID")
+        conservadas: list[list[str]] = []
+        borradas: list[tuple[int, str]] = []
+        for fila in lector:
+            if not fila:
+                continue
+            if fila[col] in validos:
+                conservadas.append(fila)
+            else:
+                borradas.append((lector.line_num, fila[col]))
+    if borradas:
+        with open(ruta, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.writer(f, delimiter=sep)
+            w.writerow(cabecera)
+            w.writerows(conservadas)
+    with open(ruta_log, "a", encoding="utf-8") as log:
+        log.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} {ruta}: {len(borradas)} filas borradas por "
+                  f"PERSONA_ID inexistente en {ruta_personas}\n")
+        for linea, valor in borradas:
+            log.write(f"  línea {linea}: PERSONA_ID={valor}\n")
+    return borradas
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("csv", nargs="?", default="salida/personas.csv")
@@ -89,6 +127,12 @@ def main() -> None:
     print(f"{a.csv}: {len(repetidos)} PERSONA_ID repetidos, {borradas} líneas borradas (log: {a.log})")
     añadidos = anadir_faltantes(a.csv, a.origin, a.log, a.separador, a.sep_origin)
     print(f"{a.csv}: {len(añadidos)} PERSONA_ID de {a.origin} añadidos {añadidos}")
+    carpeta = os.path.dirname(a.csv) or "."
+    for nombre in ("grupos_personas.csv", "unidades_personas.csv"):
+        borradas = eliminar_personas_inexistentes(
+            os.path.join(carpeta, nombre), a.csv, a.log, a.separador
+        )
+        print(f"{nombre}: {len(borradas)} filas borradas, PERSONA_ID {sorted({v for _, v in borradas})}")
 
 
 if __name__ == "__main__":
