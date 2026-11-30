@@ -25,11 +25,19 @@ def extraer_zips(entrada: str, destino: str) -> list[str]:
     return extraidos
 
 
+EXCLUIDOS_ORIGIN = {"personas_clasificaciones.csv"}  # estos no se renombran
+
+
 def renombrar_origin(destino: str, ficheros: list[str], palabra: str = "personas") -> list[str]:
-    """Renombra los .csv extraídos cuyo nombre contenga `palabra` a *.csv_origin."""
+    """Renombra los .csv extraídos cuyo nombre contenga `palabra` a *.csv_origin.
+
+    Se exceptúan los de EXCLUIDOS_ORIGIN.
+    """
     nuevos: list[str] = []
     for f in ficheros:
         nombre = os.path.basename(f).lower()
+        if nombre in EXCLUIDOS_ORIGIN:
+            continue
         if palabra in nombre and nombre.endswith(".csv"):
             ruta = os.path.join(destino, f)
             os.replace(ruta, ruta + "_origin")  # sobrescribe si ya existía

@@ -114,6 +114,41 @@ def eliminar_personas_inexistentes(
     return borradas
 
 
+def eliminar_fecha_fin_anterior(ruta: str, ruta_log: str, sep: str = ";") -> list[tuple[int, list[str]]]:
+    """Borra de `ruta` las filas con FECHA_FIN < FECHA_INICIO (ambas informadas, formato AAAA-MM-DD).
+
+    Devuelve [(nº de línea, fila)] de las borradas (la cabecera es la línea 1).
+    """
+    with open(ruta, newline="", encoding="utf-8-sig") as f:
+        lector = csv.reader(f, delimiter=sep)
+        cabecera = next(lector, [])
+        mayus = [c.upper() for c in cabecera]
+        try:
+            ini, fin = mayus.index("FECHA_INICIO"), mayus.index("FECHA_FIN")
+        except ValueError:
+            raise SystemExit(f"{ruta}: faltan las columnas FECHA_INICIO y FECHA_FIN")
+        conservadas: list[list[str]] = []
+        borradas: list[tuple[int, list[str]]] = []
+        for fila in lector:
+            if not fila:
+                continue
+            if fila[ini] and fila[fin] and fila[fin] < fila[ini]:  # fechas ISO: comparan como texto
+                borradas.append((lector.line_num, fila))
+            else:
+                conservadas.append(fila)
+    if borradas:
+        with open(ruta, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.writer(f, delimiter=sep)
+            w.writerow(cabecera)
+            w.writerows(conservadas)
+    with open(ruta_log, "a", encoding="utf-8") as log:
+        log.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} {ruta}: {len(borradas)} filas borradas por "
+                  f"FECHA_FIN < FECHA_INICIO\n")
+        for linea, fila in borradas:
+            log.write(f"  línea {linea}: {sep.join(fila)}\n")
+    return borradas
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("csv", nargs="?", default="salida/personas.csv")
@@ -133,6 +168,10 @@ def main() -> None:
             os.path.join(carpeta, nombre), a.csv, a.log, a.separador
         )
         print(f"{nombre}: {len(borradas)} filas borradas, PERSONA_ID {sorted({v for _, v in borradas})}")
+    fechas = eliminar_fecha_fin_anterior(os.path.join(carpeta, "unidades_personas.csv"), a.log, a.separador)
+    print(f"unidades_personas.csv: {len(fechas)} filas borradas con FECHA_FIN < FECHA_INICIO")
+    for linea, fila in fechas:
+        print(f"  línea {linea}: {a.separador.join(fila)}")
 
 
 if __name__ == "__main__":
