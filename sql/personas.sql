@@ -67,6 +67,7 @@ with
                                 where nvl(miembro_equipo.fecha_fin_investigador,sysdate+1) > sysdate
                             )
                         )
+						OR pce.prc_cod IN (2912,38321,935,744,39859,820,1885,24023)
                     )
                     and to_char(sysdate,'yyyymmdd') between to_char(pce.inicio_rel_fixed,'yyyymmdd') and to_char(pce.fin_rel_fixed,'yyyymmdd') -- En vigor en SYSDATE
                     and pce.id_entidad is not null -- que tenga registro de persona
