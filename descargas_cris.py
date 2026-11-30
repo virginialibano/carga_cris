@@ -77,21 +77,36 @@ def descargar(ruta_sql: str, ruta_salida: str, separador: str = ";") -> int:
     return filas
 
 
+def nombre_csv(ruta_sql: str, salida: str) -> str:
+    """Nombre (sin extensión) del CSV: el del .csv_origin que le corresponde.
+
+    'grupos-personas.sql' casa con 'grupos_personas.csv_origin'; si no hay ninguno, el del .sql.
+    """
+    base = os.path.splitext(os.path.basename(ruta_sql))[0]
+    for cand in (base, base.replace("-", "_")):
+        if os.path.exists(os.path.join(salida, cand + ".csv_origin")):
+            return cand
+    return base
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("sql", nargs="*", help="Ficheros .sql a lanzar (por defecto, todos los .sql extraídos del zip)")
+    p.add_argument("sql", nargs="*", help="Ficheros .sql a lanzar (por defecto, todos los de la carpeta --sql)")
     p.add_argument("-e", "--entrada", default="entrada", help="Carpeta con el .zip de entrada")
+    p.add_argument("--sql-dir", default="sql", help="Carpeta con los .sql a lanzar")
     p.add_argument("-o", "--salida", default="salida", help="Carpeta de salida (extracción y CSV)")
     p.add_argument("-s", "--separador", default=";")
     a = p.parse_args()
     extraidos = extraer_zips(a.entrada, a.salida)
     renombrar_origin(a.salida, extraidos)
-    sqls = a.sql or sorted(os.path.join(a.salida, f) for f in extraidos if f.lower().endswith(".sql"))
+    sqls = a.sql
+    if not sqls and os.path.isdir(a.sql_dir):
+        sqls = sorted(os.path.join(a.sql_dir, f) for f in os.listdir(a.sql_dir) if f.lower().endswith(".sql"))
     if not sqls:
-        raise SystemExit("No hay ningún .sql que lanzar")
+        raise SystemExit(f"No hay ningún .sql que lanzar (carpeta '{a.sql_dir}')")
     errores = 0
     for ruta_sql in sqls:
-        ruta_csv = os.path.join(a.salida, os.path.splitext(os.path.basename(ruta_sql))[0] + ".csv")
+        ruta_csv = os.path.join(a.salida, nombre_csv(ruta_sql, a.salida) + ".csv")
         try:
             n = descargar(ruta_sql, ruta_csv, a.separador)
             print(f"{os.path.basename(ruta_sql)}: {n} filas -> {ruta_csv}", file=sys.stderr)
