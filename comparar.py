@@ -153,7 +153,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("csv", nargs="?", default="salida/personas.csv")
     p.add_argument("--origin", default="salida/personas.csv_origin")
-    p.add_argument("--log", default="salida/duplicados_personas.log")
+    p.add_argument("--log", default="salida/resultado_carga_cris.log")
     p.add_argument("-s", "--separador", default=";")
     p.add_argument("--sep-origin", default=",")
     a = p.parse_args()
