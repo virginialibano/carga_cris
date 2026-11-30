@@ -79,22 +79,27 @@ def descargar(ruta_sql: str, ruta_salida: str, separador: str = ";") -> int:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("sql", nargs="?", help="Fichero .sql (por defecto, el único .sql extraído del zip)")
+    p.add_argument("sql", nargs="*", help="Ficheros .sql a lanzar (por defecto, todos los .sql extraídos del zip)")
     p.add_argument("-e", "--entrada", default="entrada", help="Carpeta con el .zip de entrada")
-    p.add_argument("-o", "--salida", default="salida/resultado.csv")
+    p.add_argument("-o", "--salida", default="salida", help="Carpeta de salida (extracción y CSV)")
     p.add_argument("-s", "--separador", default=";")
     a = p.parse_args()
-    carpeta_salida = os.path.dirname(a.salida) or "."
-    extraidos = extraer_zips(a.entrada, carpeta_salida)
-    renombrar_origin(carpeta_salida, extraidos)
-    ruta_sql = a.sql
-    if ruta_sql is None:
-        sqls = [f for f in extraidos if f.lower().endswith(".sql")]
-        if len(sqls) != 1:
-            raise SystemExit(f"El zip debe contener un único .sql (hay {len(sqls)}); indícalo como argumento")
-        ruta_sql = os.path.join(carpeta_salida, sqls[0])
-    n = descargar(ruta_sql, a.salida, a.separador)
-    print(f"{n} filas escritas en {a.salida}", file=sys.stderr)
+    extraidos = extraer_zips(a.entrada, a.salida)
+    renombrar_origin(a.salida, extraidos)
+    sqls = a.sql or sorted(os.path.join(a.salida, f) for f in extraidos if f.lower().endswith(".sql"))
+    if not sqls:
+        raise SystemExit("No hay ningún .sql que lanzar")
+    errores = 0
+    for ruta_sql in sqls:
+        ruta_csv = os.path.join(a.salida, os.path.splitext(os.path.basename(ruta_sql))[0] + ".csv")
+        try:
+            n = descargar(ruta_sql, ruta_csv, a.separador)
+            print(f"{os.path.basename(ruta_sql)}: {n} filas -> {ruta_csv}", file=sys.stderr)
+        except Exception as e:  # sigue con los demás y avisa al final
+            errores += 1
+            print(f"{os.path.basename(ruta_sql)}: ERROR {e}", file=sys.stderr)
+    if errores:
+        raise SystemExit(f"{errores} de {len(sqls)} consultas fallaron")
 
 
 if __name__ == "__main__":

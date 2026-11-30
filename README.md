@@ -6,5 +6,5 @@ Ejecuta un SELECT guardado en un fichero `.sql` contra Oracle y descarga el resu
 ```bash
 pip install -r requirements.txt
 # define ORACLE_USER, ORACLE_PASSWORD y ORACLE_DSN (ver .env.example) como variables de entorno
-python descargas_cris.py -o salida/resultado.csv
+python descargas_cris.py
 ```
