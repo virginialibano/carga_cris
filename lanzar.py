@@ -4,6 +4,8 @@ import os
 import shutil
 import subprocess
 import sys
+import zipfile
+from datetime import datetime
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
@@ -25,6 +27,19 @@ def limpiar_salida(carpeta: str) -> int:
     return n
 
 
+def crear_zip(carpeta: str) -> str:
+    """Crea en `carpeta` el zip aaaammddhhmm_cargarcris.zip con todos los .csv. Devuelve su ruta."""
+    ruta_zip = os.path.join(carpeta, f"{datetime.now():%Y%m%d%H%M}_cargarcris.zip")
+    csvs = sorted(f for f in os.listdir(carpeta) if f.lower().endswith(".csv"))
+    if not csvs:
+        raise SystemExit(f"No hay ningún .csv en '{carpeta}' para comprimir")
+    with zipfile.ZipFile(ruta_zip, "w", zipfile.ZIP_DEFLATED) as z:
+        for nombre in csvs:
+            z.write(os.path.join(carpeta, nombre), arcname=nombre)
+    print(f"{ruta_zip}: {len(csvs)} ficheros .csv", file=sys.stderr)
+    return ruta_zip
+
+
 def ejecutar(script: str) -> None:
     print(f"\n=== {script} ===", file=sys.stderr, flush=True)
     r = subprocess.run([sys.executable, os.path.join(AQUI, script)], cwd=AQUI)
@@ -40,6 +55,7 @@ def main() -> None:
     print(f"Borrados {n} elementos de {a.salida}/", file=sys.stderr)
     ejecutar("descargas_cris.py")
     ejecutar("comparar.py")
+    crear_zip(os.path.join(AQUI, a.salida))
     print("\nProceso terminado", file=sys.stderr)
 
 
