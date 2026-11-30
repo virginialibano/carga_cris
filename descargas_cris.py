@@ -3,9 +3,25 @@ import argparse
 import csv
 import os
 import sys
+import zipfile
 
 import oracledb
 from dotenv import load_dotenv
+
+
+def extraer_zips(carpeta: str) -> list[str]:
+    """Extrae en la propia carpeta todos los .zip que contenga. Devuelve los ficheros extraídos."""
+    os.makedirs(carpeta, exist_ok=True)
+    zips = sorted(f for f in os.listdir(carpeta) if f.lower().endswith(".zip"))
+    if not zips:
+        raise SystemExit(f"No hay ningún fichero .zip en la carpeta '{carpeta}'")
+    extraidos: list[str] = []
+    for nombre in zips:
+        with zipfile.ZipFile(os.path.join(carpeta, nombre)) as z:
+            z.extractall(carpeta)  # extractall descarta rutas absolutas y '..'
+            extraidos += z.namelist()
+        print(f"Extraído {nombre}", file=sys.stderr)
+    return extraidos
 
 
 def leer_sql(ruta: str) -> str:
@@ -49,12 +65,20 @@ def descargar(ruta_sql: str, ruta_salida: str, separador: str = ";") -> int:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("sql", help="Fichero .sql con el SELECT")
+    p.add_argument("sql", nargs="?", help="Fichero .sql (por defecto, el único .sql extraído del zip)")
+    p.add_argument("-e", "--entrada", default="entrada", help="Carpeta con el .zip de entrada")
     p.add_argument("-o", "--salida", default="salida/resultado.csv")
     p.add_argument("-s", "--separador", default=";")
     a = p.parse_args()
+    extraidos = extraer_zips(a.entrada)
+    ruta_sql = a.sql
+    if ruta_sql is None:
+        sqls = [f for f in extraidos if f.lower().endswith(".sql")]
+        if len(sqls) != 1:
+            raise SystemExit(f"El zip debe contener un único .sql (hay {len(sqls)}); indícalo como argumento")
+        ruta_sql = os.path.join(a.entrada, sqls[0])
     os.makedirs(os.path.dirname(a.salida) or ".", exist_ok=True)
-    n = descargar(a.sql, a.salida, a.separador)
+    n = descargar(ruta_sql,a.salida, a.separador)
     print(f"{n} filas escritas en {a.salida}", file=sys.stderr)
 
 
